@@ -1,0 +1,35 @@
+public void buyProduct(Long productId, int quantity) {
+    Session session = HibernateUtils.getSessionFactory().openSession();
+    Transaction tx = null;
+
+    try {
+        tx = session.beginTransaction();
+
+        Product product = session.get(Product.class, productId);
+        if (product.getStock() < quantity) {
+            throw new Exception("Hết hàng");
+        }
+
+        // Trừ kho
+        product.setStock(product.getStock() - quantity);
+        session.update(product);
+
+        // Tạo đơn hàng
+        Order order = new Order();
+        order.setProductId(productId);
+        order.setQuantity(quantity);
+        order.setStatus("CONFIRMED");
+        session.save(order);
+
+        tx.commit();
+
+    } catch (OptimisticLockException e) {
+        if (tx != null) tx.rollback();
+        System.out.println("Hệ thống đang bận, vui lòng thử lại sau");
+    } catch (Exception e) {
+        if (tx != null) tx.rollback();
+        System.out.println("Lỗi: " + e.getMessage());
+    } finally {
+        session.close();
+    }
+}

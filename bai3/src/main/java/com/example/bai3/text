@@ -1,0 +1,43 @@
+Phần 1 – Phân tích & Thiết kế giải pháp
+Input (Đầu vào):
+
+orderRequest từ khách hàng (số lượng muốn mua, sản phẩm iPhone 15).
+
+stock hiện tại trong DB (ví dụ: 5 chiếc).
+
+Output (Kết quả mong đợi):
+
+Nếu còn đủ hàng: tạo đơn hàng, trừ kho.
+
+Nếu không đủ: trả về thông báo "Hết hàng".
+
+Không bao giờ xảy ra tình trạng bán lố (overselling).
+
+Vấn đề:
+
+Khi nhiều luồng cùng đọc stock = 1, cả hai đều nghĩ còn hàng và cùng trừ kho → dẫn đến bán lố.
+
+Giải pháp đề xuất:
+
+Optimistic Locking: Dùng @Version trong Entity để Hibernate tự kiểm tra version khi update.
+Nếu version thay đổi (có luồng khác đã update trước), sẽ ném OptimisticLockException.
+
+Pessimistic Locking: Dùng LockModeType.PESSIMISTIC_WRITE để khóa dòng dữ liệu khi đọc stock,
+đảm bảo chỉ một luồng được quyền thao tác.
+
+Thiết kế luồng (Flowchart gạch đầu dòng):
+
+Bắt đầu Transaction.
+
+Lấy Product bằng session.get(Product.class, id, LockModeType.PESSIMISTIC_WRITE) hoặc với @Version.
+
+Kiểm tra stock >= quantity.
+
+Nếu không đủ → rollback, trả về "Hết hàng".
+
+Nếu đủ → tạo Order, trừ stock.
+
+Commit Transaction.
+
+Nếu xảy ra OptimisticLockException hoặc PessimisticLockException → rollback,
+trả về "Hệ thống đang bận, vui lòng thử lại sau".
